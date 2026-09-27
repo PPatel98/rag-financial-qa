@@ -11,7 +11,7 @@ Streamlit opens your browser automatically at http://localhost:8501
 
 import streamlit as st
 from io import BytesIO
-from query import ingest_document, answer_question, delete_collection
+from query import ingest_document, answer_question, delete_collection, update_filing_registry
 
 # ── Page configuration ─────────────────────────────────────────────────────────
 # Must be the first Streamlit command in the file
@@ -57,6 +57,17 @@ with st.sidebar:
         type=["pdf"],
         help="Upload any financial PDF — 10-K, annual report, earnings release, etc."
     )
+    company_name = st.text_input(
+        label="Company Name",
+        placeholder="e.g. Apple Inc",
+        help="Enter the full company name"
+    )
+
+    filing_year = st.text_input(
+        label="Filing Year",
+        placeholder="e.g. 2025",
+        help="Enter the fiscal year of this filing"
+    )
 
     # Show which document is currently loaded
     if st.session_state.current_filename:
@@ -99,23 +110,30 @@ with st.sidebar:
 if uploaded_file is not None:
     is_new_file = uploaded_file.name != st.session_state.current_filename
 
+    if "company_name" not in st.session_state:
+        st.session_state.company_name = None
+    
+    if "filing_year" not in st.session_state:
+        st.session_state.filing_year = None
+
     if is_new_file:
-        # Clean up the old document if one was loaded
-        if st.session_state.collection_id:
-            delete_collection(st.session_state.collection_id)
-            st.session_state.chat_history = []
+        if not company_name or not filing_year:
+            st.warning("Please enter the company name and filing year before uploading.")
+        else:
+            if st.session_state.collection_id:
+                delete_collection(st.session_state.collection_id)
+                st.session_state.chat_history = []
 
-        # Show a spinner while processing
-        with st.spinner(f"Processing '{uploaded_file.name}'... please wait"):
-            # Read uploaded file into memory as bytes
-            file_bytes = BytesIO(uploaded_file.read())
-
-            # Run the ingestion pipeline from query.py
-            collection_id = ingest_document(file_bytes, uploaded_file.name)
-
-            # Save results to session state
-            st.session_state.collection_id = collection_id
-            st.session_state.current_filename = uploaded_file.name
+            with st.spinner(f"Processing '{uploaded_file.name}'... please wait"):
+                file_bytes = BytesIO(uploaded_file.read())
+                collection_id = ingest_document(file_bytes, uploaded_file.name)
+                
+                update_filing_registry(company_name, filing_year, collection_id)
+                
+                st.session_state.collection_id = collection_id
+                st.session_state.current_filename = uploaded_file.name
+                st.session_state.company_name = company_name
+                st.session_state.filing_year = filing_year
 
         st.success(f"✅ Ready! Ask your first question below.")
 

@@ -14,6 +14,8 @@ Two main functions that app.py will call:
 """
 
 import uuid
+import json
+import os
 import anthropic
 import chromadb
 from chromadb.utils import embedding_functions
@@ -239,3 +241,23 @@ def delete_collection(collection_id: str) -> None:
         print(f"Deleted collection: {collection_id}")
     except Exception:
         pass
+
+# Register the company name and year for the file into a registry to track for future use.
+def update_filing_registry(company_name: str, year: str, collection_id: str) -> None:
+    registry_path = "filing_registry.json"
+    
+    if os.path.exists(registry_path):
+        with open(registry_path, "r") as f:
+            registry = json.load(f)
+    else:
+        registry = {}
+    
+    if company_name not in registry:
+        registry[company_name] = {}
+    
+    registry[company_name][year] = collection_id
+    
+    with open(registry_path, "w") as f:
+        json.dump(registry, f, indent=4)
+    
+    print(f"Registry updated: {company_name} {year} -> {collection_id}")
